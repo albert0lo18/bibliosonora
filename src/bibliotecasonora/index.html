@@ -6,7 +6,7 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <title>BiblioSon – Préstamos de biblioteca (v1.0)</title>
+    <title>BiblioSon – Préstamos de biblioteca (v1.1)</title>
     <link
       rel="stylesheet"
       href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&display=swap"
@@ -15,7 +15,7 @@
   </head>
   <body>
     <header>
-      <h1>BiblioSon<small>v1.0</small></h1>
+      <h1>BiblioSon<small>v1.1</small></h1>
       <nav aria-label="Principal">
         <a href="#catalogo" data-v="catalogo">Catálogo</a>
         <a href="#prestar" data-v="prestar">Registrar préstamo</a>
@@ -29,13 +29,19 @@
     <main>
       <section id="catalogo" class="view">
         <h2>Catálogo</h2>
-        <p class="lead">Presiona “Prestar” en el libro que necesites.</p>
+        <p class="lead">
+          Busca un libro y presiona “Prestar” si está disponible.
+        </p>
+        <label for="busqueda">Buscar por título o autor</label>
+        <input id="busqueda" type="search" placeholder="Ej. Pressman" />
         <div id="listaLibros" aria-live="polite"></div>
       </section>
 
       <section id="prestar" class="view">
         <h2>Registrar préstamo</h2>
-        <p class="lead">Completa los tres campos.</p>
+        <p class="lead">
+          Completa los tres campos. Revisaremos los datos antes de guardar.
+        </p>
         <label for="matricula">Matrícula del alumno</label>
         <input
           id="matricula"
@@ -43,6 +49,7 @@
           maxlength="7"
           placeholder="7 dígitos"
         />
+        <p class="hint">Está en la credencial, por ejemplo 2201234.</p>
         <div id="error-matricula"></div>
         <label for="libro">Libro</label>
         <select id="libro"></select>
@@ -51,13 +58,15 @@
         <input id="dias" type="number" min="1" max="14" value="7" />
         <div id="error-dias"></div>
         <p style="margin-top: 22px">
-          <button class="primary" id="botonGuardar">Guardar</button>
+          <button class="primary" id="botonGuardar">Revisar y guardar</button>
         </p>
       </section>
 
       <section id="prestamos" class="view">
         <h2>Préstamos activos</h2>
-        <p class="lead">Registra las devoluciones aquí.</p>
+        <p class="lead">
+          Registra la devolución cuando el libro regrese al mostrador.
+        </p>
         <div id="listaPrestamos" aria-live="polite"></div>
       </section>
     </main>
@@ -65,6 +74,15 @@
       Prototipo académico · Act. 3 Administración de la Configuración del
       Software
     </footer>
+
+    <dialog id="dialogoConfirmar">
+      <h3 id="dialogoTitulo" style="margin: 0 0 8px"></h3>
+      <p id="dialogoTexto" style="margin: 0"></p>
+      <menu>
+        <button id="dialogoCancelar">Cancelar</button
+        ><button class="primary" id="dialogoAceptar"></button>
+      </menu>
+    </dialog>
     <dialog id="dialogoAyuda">
       <h3 style="margin: 0 0 8px">¿Cómo funciona?</h3>
       <ol style="padding-left: 20px; margin: 0">
@@ -72,7 +90,7 @@
         <li>En <b>Registrar préstamo</b> captura matrícula, libro y días.</li>
         <li>En <b>Préstamos activos</b> registra la devolución.</li>
       </ol>
-      <p class="hint"></p>
+      <p class="hint">Cada acción pide confirmación antes de guardarse.</p>
       <menu><button class="primary" id="cerrarAyuda">Entendido</button></menu>
     </dialog>
     <div id="aviso" role="status"></div>

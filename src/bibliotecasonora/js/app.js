@@ -1,6 +1,5 @@
 // ============================================================
-// BiblioSon v1.0 - Prototipo inicial de préstamos de biblioteca
-// Línea base: sin confirmaciones, sin búsqueda y con validación básica.
+// BiblioSon v1.1 - Prototipo de préstamos de biblioteca
 // No usa base de datos: todo vive en memoria mientras la página está abierta.
 // ============================================================
 
@@ -55,6 +54,30 @@ function mostrarAviso(texto) {
   temporizadorAviso = setTimeout(() => (aviso.style.display = "none"), 3500);
 }
 
+// ---------- Retroalimentación: ventana de confirmación (mejora v1.1) ----------
+function pedirConfirmacion({
+  titulo,
+  texto,
+  botonAceptar,
+  alAceptar,
+  peligro = false,
+}) {
+  porId("dialogoTitulo").textContent = titulo;
+  porId("dialogoTexto").textContent = texto;
+
+  const botonOk = porId("dialogoAceptar");
+  botonOk.textContent = botonAceptar;
+  botonOk.className = peligro ? "danger" : "primary";
+  botonOk.onclick = () => {
+    porId("dialogoConfirmar").close();
+    alAceptar();
+  };
+
+  porId("dialogoConfirmar").showModal();
+}
+
+porId("dialogoCancelar").onclick = () => porId("dialogoConfirmar").close();
+
 // ---------- Ayuda ----------
 porId("botonAyuda").onclick = () => porId("dialogoAyuda").showModal();
 porId("cerrarAyuda").onclick = () => porId("dialogoAyuda").close();
@@ -74,9 +97,21 @@ function mostrarVista() {
 }
 window.addEventListener("hashchange", mostrarVista);
 
-// ---------- Pantalla 1: Catálogo (lista completa, sin búsqueda) ----------
+// ---------- Pantalla 1: Catálogo con búsqueda (mejora v1.1) ----------
 function dibujarCatalogo() {
-  porId("listaLibros").innerHTML = libros
+  const textoBusqueda = porId("busqueda").value.toLowerCase();
+  const resultados = libros.filter((libro) =>
+    `${libro.titulo} ${libro.autor}`.toLowerCase().includes(textoBusqueda),
+  );
+
+  if (resultados.length === 0) {
+    porId("listaLibros").innerHTML =
+      `<div class="empty">No hay resultados para “${escaparHtml(porId("busqueda").value)}”. ` +
+      `Prueba con otra palabra o borra la búsqueda.</div>`;
+    return;
+  }
+
+  porId("listaLibros").innerHTML = resultados
     .map((libro) => {
       const estado = libro.disponible
         ? `<span class="tag ok">Disponible</span> <button data-prestar="${libro.id}">Prestar</button>`
@@ -89,6 +124,8 @@ function dibujarCatalogo() {
     })
     .join("");
 }
+
+porId("busqueda").oninput = dibujarCatalogo;
 
 // Al presionar "Prestar" se abre el formulario con el libro ya elegido.
 porId("listaLibros").onclick = (evento) => {
@@ -115,21 +152,26 @@ function dibujarSelectorLibros() {
   porId("libro").value = seleccionActual;
 }
 
-// Muestra (o borra) un mensaje de error debajo de un campo.
+// Muestra (o borra) un mensaje debajo de un campo. tipo: "err" o "warn".
 function mostrarMensaje(idContenedor, texto, tipo) {
   porId(idContenedor).innerHTML = texto
     ? `<p class="msg ${tipo}" role="alert">${texto}</p>`
     : "";
 }
 
-// Validación básica: solo avisa que el dato es inválido, sin explicar la causa.
+// Validación en línea: cada error explica cómo corregirlo (mejora v1.1).
 function validarFormulario() {
   const matricula = porId("matricula").value.trim();
   const dias = Number(porId("dias").value);
 
-  const errorMatricula = /^\d{7}$/.test(matricula) ? "" : "Dato inválido.";
-  const errorLibro = porId("libro").value ? "" : "Dato inválido.";
-  const errorDias = dias >= 1 && dias <= 14 ? "" : "Dato inválido.";
+  const errorMatricula = /^\d{7}$/.test(matricula)
+    ? ""
+    : "La matrícula debe tener exactamente 7 números.";
+  const errorLibro = porId("libro").value
+    ? ""
+    : "Elige un libro disponible de la lista.";
+  const errorDias =
+    dias >= 1 && dias <= 14 ? "" : "Escribe un número de días entre 1 y 14.";
 
   mostrarMensaje("error-matricula", errorMatricula, "err");
   mostrarMensaje("error-libro", errorLibro, "err");
@@ -137,10 +179,22 @@ function validarFormulario() {
   porId("matricula").setAttribute("aria-invalid", Boolean(errorMatricula));
   porId("dias").setAttribute("aria-invalid", Boolean(errorDias));
 
+  // Advertencia (no bloquea): préstamos largos dejan a otros sin el libro.
+  if (!errorDias && dias > 7) {
+    mostrarMensaje(
+      "error-dias",
+      "Aviso: más de 7 días retrasa a otros lectores. Aun así puedes guardar.",
+      "warn",
+    );
+  }
+
   return !errorMatricula && !errorLibro && !errorDias;
 }
 
-// Se guarda de inmediato, sin pedir confirmación.
+["matricula", "libro", "dias"].forEach((id) => {
+  porId(id).addEventListener("blur", validarFormulario);
+});
+
 porId("botonGuardar").onclick = () => {
   if (!validarFormulario()) return;
 
@@ -148,17 +202,27 @@ porId("botonGuardar").onclick = () => {
   const libro = buscarLibro(porId("libro").value);
   const dias = Number(porId("dias").value);
 
-  libro.disponible = false;
-  prestamos.push({ idLibro: libro.id, matricula, dias, vencido: false });
+  pedirConfirmacion({
+    titulo: "¿Guardar este préstamo?",
+    texto: `${libro.titulo} · matrícula ${matricula} · ${dias} días.`,
+    botonAceptar: "Guardar préstamo",
+    alAceptar: () => {
+      libro.disponible = false;
+      prestamos.push({ idLibro: libro.id, matricula, dias, vencido: false });
 
-  // Limpia el formulario para el siguiente préstamo.
-  porId("matricula").value = "";
-  porId("libro").value = "";
-  porId("dias").value = 7;
+      // Limpia el formulario para el siguiente préstamo.
+      porId("matricula").value = "";
+      porId("libro").value = "";
+      porId("dias").value = 7;
+      ["error-matricula", "error-libro", "error-dias"].forEach((id) =>
+        mostrarMensaje(id, ""),
+      );
 
-  refrescarPantallas();
-  mostrarAviso("Guardado.");
-  location.hash = "prestamos";
+      refrescarPantallas();
+      mostrarAviso("Préstamo guardado.");
+      location.hash = "prestamos";
+    },
+  });
 };
 
 // ---------- Pantalla 3: Préstamos activos ----------
@@ -191,17 +255,26 @@ function dibujarPrestamos() {
     .join("");
 }
 
-// La devolución se registra con un solo clic, sin confirmar.
 porId("listaPrestamos").onclick = (evento) => {
   const posicion = evento.target.dataset.devolver;
   if (posicion === undefined) return;
 
   const prestamo = prestamos[posicion];
-  buscarLibro(prestamo.idLibro).disponible = true;
-  prestamos.splice(posicion, 1);
+  const libro = buscarLibro(prestamo.idLibro);
+  const advertencia = prestamo.vencido ? " Este préstamo está vencido." : "";
 
-  refrescarPantallas();
-  mostrarAviso("Listo.");
+  pedirConfirmacion({
+    titulo: "¿Registrar devolución?",
+    texto: `“${libro.titulo}” volverá al catálogo como disponible.${advertencia}`,
+    botonAceptar: "Sí, registrar",
+    peligro: true,
+    alAceptar: () => {
+      libro.disponible = true;
+      prestamos.splice(posicion, 1);
+      refrescarPantallas();
+      mostrarAviso("Devolución registrada.");
+    },
+  });
 };
 
 // ---------- Arranque ----------
